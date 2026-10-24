@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Upload WAV / TextGrid — English Forced Aligner</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/review.css', v='1') }}">
+</head>
+<body>
+<main class="review-page upload-page">
+  <nav class="review-nav"><a href="{{ url_for('index') }}">← English Forced Aligner</a></nav>
+  <header class="review-header"><div><p class="eyebrow">ENGLISH FORCED ALIGNER</p><h1>Waveform &amp; TextGrid review</h1>
+    <p>Upload aligned WAV and TextGrid pairs to listen and inspect their annotations.</p></div></header>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<p class="review-error" role="alert">{{ message }}</p>{% endfor %}{% endwith %}
+  <form method="post" enctype="multipart/form-data" class="review-upload">
+    {{ form.hidden_tag() }}
+    <label for="review-files">Select WAV + TextGrid files</label>
+    <input id="review-files" type="file" name="files" accept=".wav,.WAV,.TextGrid,.textgrid" multiple required>
+    <p>Files are paired by name: <strong>sentence1.wav + sentence1.TextGrid</strong>.</p>
+    <p>Select several pairs at once. Five WAV / TextGrid pairs produce five review cards, each with its own waveform and tiers. Long and short Praat TextGrids, Unicode labels and point tiers are supported.</p>
+    <p>Up to {{ config.MAX_FILES_PER_REQUEST }} files per upload ({{ config.MAX_FILES_PER_REQUEST // 2 }} pairs), within the {{ config.MAX_CONTENT_LENGTH // 1024 // 1024 }} MB request limit.</p>
+    <button type="submit" class="review-button primary">Review all files</button>
+  </form>
+</main>
+</body>
+</html>

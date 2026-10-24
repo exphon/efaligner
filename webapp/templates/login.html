@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Login — English Forced Aligner</title>
+    <style>
+      body { 
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; 
+        margin: 0; 
+        padding: 2rem; 
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .login-card { 
+        max-width: 420px; 
+        width: 100%;
+        padding: 2.5rem; 
+        background: white;
+        border-radius: 12px; 
+        box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+      }
+      h1 { 
+        margin-top: 0; 
+        font-size: 1.8rem;
+        color: #333;
+        text-align: center;
+      }
+      .form-group { 
+        margin: 1.5rem 0; 
+      }
+      label { 
+        display: block; 
+        margin-bottom: 0.5rem; 
+        color: #555;
+        font-weight: 500;
+      }
+      input[type="text"], 
+      input[type="password"],
+      input[type="number"] { 
+        width: 100%; 
+        padding: 0.75rem; 
+        border: 1px solid #ddd; 
+        border-radius: 6px; 
+        font-size: 1rem;
+        box-sizing: border-box;
+        transition: border-color 0.3s;
+      }
+      input[type="text"]:focus, 
+      input[type="password"]:focus,
+      input[type="number"]:focus { 
+        outline: none;
+        border-color: #667eea;
+      }
+      .btn { 
+        width: 100%;
+        padding: 0.85rem; 
+        border-radius: 6px; 
+        background: #667eea; 
+        color: #fff; 
+        border: 0; 
+        cursor: pointer; 
+        font-size: 1rem;
+        font-weight: 600;
+        transition: background 0.3s;
+      }
+      .btn:hover { 
+        background: #5568d3; 
+      }
+      .flash { 
+        padding: 0.75rem; 
+        border-radius: 6px; 
+        margin-bottom: 1rem; 
+        font-size: 0.9rem;
+      }
+      .flash.error { 
+        background: #fee; 
+        border: 1px solid #fcc; 
+        color: #c33;
+      }
+      .flash.success { 
+        background: #efe; 
+        border: 1px solid #cfc; 
+        color: #3c3;
+      }
+      .flash.info { 
+        background: #eef; 
+        border: 1px solid #ccf; 
+        color: #33c;
+      }
+      .flash.warning {
+        background: #fff3cd;
+        border: 1px solid #ffc107;
+        color: #856404;
+      }
+      .error-message {
+        color: #c33;
+        font-size: 0.85rem;
+        margin-top: 0.3rem;
+      }
+      .signup-link {
+        text-align: center;
+        margin-top: 1.5rem;
+        color: #666;
+      }
+      .signup-link a {
+        color: #667eea;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .signup-link a:hover {
+        text-decoration: underline;
+      }
+      .captcha-box {
+        background: #f8f9fa;
+        border: 2px solid #667eea;
+        border-radius: 8px;
+        padding: 1rem;
+        text-align: center;
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 0.5rem;
+        font-family: 'Courier New', monospace;
+        letter-spacing: 0.1em;
+      }
+      .captcha-box .operator {
+        color: #667eea;
+        margin: 0 0.5rem;
+      }
+      .checkbox-group {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 1rem 0;
+      }
+      .checkbox-group input[type="checkbox"] {
+        width: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="login-card">
+      <h1>🔐 English Forced Aligner</h1>
+      <p style="text-align: center; color: #888; margin-top: -0.5rem; margin-bottom: 1.5rem;">Login</p>
+      
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+      {% endwith %}
+
+      <form method="post">
+        {{ form.hidden_tag() }}
+        
+        <div class="form-group">
+          {{ form.username.label }}
+          {{ form.username(class="form-control") }}
+          {% if form.username.errors %}
+            {% for error in form.username.errors %}
+              <div class="error-message">{{ error }}</div>
+            {% endfor %}
+          {% endif %}
+        </div>
+        
+        <div class="form-group">
+          {{ form.password.label }}
+          {{ form.password(class="form-control") }}
+          {% if form.password.errors %}
+            {% for error in form.password.errors %}
+              <div class="error-message">{{ error }}</div>
+            {% endfor %}
+          {% endif %}
+        </div>
+
+        <div class="form-group">
+          <label>Security Check &mdash; What is {{ num1 }} + {{ num2 }} ?</label>
+          <div class="captcha-box">
+            {{ num1 }} <span class="operator">+</span> {{ num2 }} <span class="operator">=</span> <span style="color: #667eea;">?</span>
+          </div>
+          {{ form.captcha(class="form-control", type="number", placeholder="Enter the sum") }}
+          {% if form.captcha.errors %}
+            {% for error in form.captcha.errors %}
+              <div class="error-message">{{ error }}</div>
+            {% endfor %}
+          {% endif %}
+        </div>
+
+        <div class="checkbox-group">
+          {{ form.remember(class="form-check-input") }}
+          {{ form.remember.label }}
+        </div>
+        
+        <div class="form-group">
+          {{ form.submit(class="btn") }}
+        </div>
+      </form>
+      
+      <div class="signup-link">
+        Don't have an account? <a href="{{ url_for('signup') }}">Sign up</a><br>
+        <a href="{{ url_for('forgot_password') }}">Forgot password?</a>
+      </div>
+      
+      <!-- Guest account information -->
+      <div style="margin-top: 2rem; padding: 1.5rem; background: #e7f3ff; border-radius: 8px; border: 1px solid #b3d9ff;">
+        <h3 style="font-size: 1.1rem; color: #084298; margin-top: 0; margin-bottom: 1rem;">🎙️ What is English Forced Aligner?</h3>
+        <p style="font-size: 0.95rem; color: #555; line-height: 1.6; margin: 0 0 1rem 0;">
+          A tool that automatically aligns English audio files (WAV) with transcribed text (TXT/LAB) to generate word/phoneme-level timestamps.
+          Useful for phonetics research, speech synthesis (TTS), automatic speech recognition (ASR), and more.
+        </p>
+        
+        <div style="background: #fff; padding: 1rem; border-radius: 6px; margin-top: 1rem;">
+          <h4 style="font-size: 1rem; color: #0d6efd; margin-top: 0; margin-bottom: 0.8rem;">🔑 Quick Start with Guest Account</h4>
+          <p style="font-size: 0.9rem; color: #666; margin: 0 0 0.8rem 0;">
+            Want to try it right away? Use the guest account below:
+          </p>
+          <div style="background: #f8f9fa; padding: 1rem; border-radius: 4px; border-left: 3px solid #0d6efd;">
+            <div style="margin-bottom: 0.5rem;">
+              <strong style="color: #333;">Username:</strong> 
+              <code style="background: #fff; padding: 0.2rem 0.6rem; border-radius: 3px; color: #d63384; font-weight: 600;">EAligner</code>
+            </div>
+            <div>
+              <strong style="color: #333;">Password:</strong> 
+              <code style="background: #fff; padding: 0.2rem 0.6rem; border-radius: 3px; color: #d63384; font-weight: 600;">Engl!sh</code>
+            </div>
+          </div>
+          <p style="font-size: 0.85rem; color: #999; margin: 0.8rem 0 0 0; font-style: italic;">
+            💡 We recommend creating your own account for personal use.
+          </p>
+        </div>
+        
+        <div style="margin-top: 1rem; padding: 0.8rem; background: #fff3cd; border-radius: 4px; border-left: 3px solid #ffc107;">
+          <p style="font-size: 0.9rem; color: #856404; margin: 0;">
+            ⚠️ <strong>Privacy:</strong> Uploaded files are automatically deleted from the server after you download the ZIP.
+          </p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

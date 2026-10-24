@@ -1,0 +1,4 @@
+# Optional English transcription runtime (CUDA 12.6 for the server's RTX 3090).
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.9.1+cu126
+openai-whisper==20250625

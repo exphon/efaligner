@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ review_csrf }}">
+  <title>Waveform &amp; TextGrid review — English Forced Aligner</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/review.css', v='2') }}">
+  <script defer src="{{ url_for('static', filename='vendor/wavesurfer/wavesurfer.min.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/wavesurfer/regions.min.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/review.js', v='2') }}"></script>
+</head>
+<body>
+<main class="review-page">
+  <nav class="review-nav"><a href="{{ url_for('index') }}">← English Forced Aligner</a><a href="{{ url_for('review.upload') }}">Review more WAV / TextGrid files</a></nav>
+  {% if transcription %}<p><a class="review-button" href="{{ url_for('transcribe_view', job_id=transcription.job_id, page=transcription.page) }}">← Back to manual transcript</a></p>{% endif %}
+  <header class="review-header">
+    <div><p class="eyebrow">ENGLISH FORCED ALIGNER</p><h1>Waveform &amp; TextGrid review</h1>
+      <p>Listen to each recording and inspect every tier on the same timeline.</p></div>
+    <span class="review-count">{{ results|length }} files · {{ total_ok }} ready to review</span>
+  </header>
+  <div class="review-summary">
+    <span>Job {{ job_id }} · Save this page address to return to your review.</span>
+    {% if zip_available %}<a class="review-button primary" href="{{ url_for('download_zip', job_id=job_id) }}">Download all as ZIP</a>{% endif %}
+  </div>
+  <p class="review-help">Click an interval to hear it. Each file has its own playback, speed and zoom controls. Playing another file pauses the previous one. WAV and TextGrid files remain available after ZIP downloads.</p>
+  <noscript><p class="review-error">Enable JavaScript for waveform review. TextGrid downloads are still available.</p></noscript>
+  <div class="review-list">
+  {% for r in results %}
+    <section class="review-card" id="file-{{ loop.index }}" data-review-card
+      data-valid="{{ 'true' if r.ok else 'false' }}"
+      data-audio-url="{{ url_for('review.audio', job_id=job_id, index=loop.index0) }}"
+      data-grid-url="{{ url_for('review.data', job_id=job_id, index=loop.index0) }}"
+      data-realign-url="{{ url_for('review.realign', job_id=job_id, index=loop.index0) }}"
+      data-undo-url="{{ url_for('review.undo', job_id=job_id, index=loop.index0) }}">
+      <div class="review-file-heading">
+        <div><h2><span class="file-number">{{ loop.index }}</span> {{ r.wav }}</h2><p class="review-filename">{{ r.out }}</p></div>
+        {% if r.ok %}<a class="review-button" href="{{ url_for('download', job_id=job_id, filename=r.out) }}">Download TextGrid</a>{% endif %}
+      </div>
+      {% if r.ok %}
+      <div class="review-controls">
+        <button type="button" class="review-button primary" data-play disabled>Play</button>
+        <button type="button" class="review-button" data-play-selection disabled>Play selection</button>
+        <button type="button" class="review-button" data-reset disabled>Reset</button>
+        <button type="button" class="review-button" data-select-mode disabled aria-pressed="false">Select region</button>
+        <output class="review-time" data-time>0.000 / 0.000 s</output>
+        <label>Speed <select data-rate disabled aria-label="{{ r.wav }} playback speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
+        <label class="zoom-control">Zoom <input type="range" data-zoom min="1" max="20" value="1" step="0.5" disabled aria-label="{{ r.wav }} waveform zoom"><output data-zoom-value>1×</output></label>
+      </div>
+      <p class="review-status" data-status role="status">Loading waveform and TextGrid…</p>
+      <div class="review-tracks">
+        <div class="review-labels" data-labels><div class="wave-label">Waveform</div><div class="time-label">Time (s)</div></div>
+        <div class="review-viewport" data-viewport tabindex="0" aria-label="{{ r.wav }} waveform and TextGrid horizontal scroll">
+          <div class="review-canvas" data-canvas>
+            <div class="review-wave" data-wave></div>
+            <div class="review-timeline" data-timeline></div>
+            <div data-tiers></div>
+            <div class="review-selection" data-selection hidden></div>
+            <div class="review-cursor" data-cursor hidden></div>
+          </div>
+        </div>
+      </div>
+      <p class="review-detail" data-detail>Click a TextGrid interval to see its label, start and end times, and hear that segment.</p>
+      <form class="realign-editor" data-edit-form method="post">
+        <h3>Correct transcript &amp; realign selection</h3>
+        <p>Turn on <strong>Select region</strong> and drag on the waveform, or click a TextGrid interval. Drag the selection handles or enter exact times. Include complete words and a little surrounding silence, then enter only the speech heard in that range.</p>
+        <fieldset data-edit-fields disabled>
+          <div class="realign-range">
+            <label>Start (s)<input data-start type="number" step="any" required></label>
+            <label>End (s)<input data-end type="number" step="any" required></label>
+          </div>
+          <label class="realign-transcript">Corrected transcript<textarea data-transcript rows="2" maxlength="5000" required placeholder="Type the correct English transcript for this selection."></textarea></label>
+          <div class="realign-actions">
+            <button type="submit" class="review-button primary" data-realign disabled>Realign selection</button>
+            <button type="button" class="review-button" data-undo disabled>Undo last edit</button>
+            <a class="review-button" data-original hidden href="{{ url_for('review.original', job_id=job_id, index=loop.index0) }}">Download original TextGrid</a>
+          </div>
+        </fieldset>
+        <p data-edit-feedback class="realign-feedback" role="status">Only phone/word tiers inside the selection are replaced. Outside boundaries and labels, other annotation tiers and the original WAV are preserved. TextGrid and ZIP downloads include the saved TextGrid.</p>
+      </form>
+      {% if r.preview %}<details><summary>Original transcript preview</summary><pre>{{ r.preview }}</pre></details>{% endif %}
+      {% else %}
+      <p class="review-error" role="status">This file could not be aligned or its TextGrid could not be read. Other files remain available for review.</p>
+      {% endif %}
+      {% if r.log %}<details><summary>{{ 'Alignment log' if r.ok else 'Error details' }}</summary><pre>{{ r.log }}</pre></details>{% endif %}
+    </section>
+  {% endfor %}
+  </div>
+  <footer class="review-footer">Partial realignment preserves the original WAV and annotations outside the selected range. You can undo the last edit or download the original TextGrid. Downloaded pairs stay together in the ZIP root.</footer>
+</main>
+</body>
+</html>

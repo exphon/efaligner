@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>English Forced Aligner</title>
+    <style>
+      body { 
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; 
+        margin: 2rem; 
+        font-size: 18px;
+      }
+      .card { 
+        max-width: 900px; 
+        margin: 0 auto; 
+        padding: 3rem; 
+        border: 1px solid #ddd; 
+        border-radius: 8px; 
+      }
+      .header { 
+        display: flex; 
+        justify-content: space-between; 
+        align-items: center; 
+        margin-bottom: 2.5rem; 
+        padding-bottom: 1.5rem;
+        border-bottom: 2px solid #e0e0e0;
+      }
+      .user-info { color: #666; font-size: 1rem; }
+      .logout-btn { 
+        padding: 0.5rem 1rem; 
+        background: #dc3545; 
+        color: white; 
+        text-decoration: none; 
+        border-radius: 4px; 
+        font-size: 0.95rem; 
+      }
+      .logout-btn:hover { background: #c82333; }
+      h1 { 
+        margin-top: 0; 
+        font-size: 2rem;
+      }
+      .row { 
+        margin: 2rem 0; 
+        padding: 1.5rem 0;
+      }
+      label {
+        display: block;
+        margin-bottom: 1rem;
+        font-size: 1.1rem;
+        font-weight: 500;
+        color: #333;
+      }
+      .hint { 
+        color: #666; 
+        font-size: 1rem; 
+        margin-top: 1rem;
+        line-height: 1.6;
+      }
+      .btn { 
+        display: inline-block; 
+        padding: 1rem 2rem; 
+        border-radius: 6px; 
+        background: #0d6efd; 
+        color: #fff; 
+        text-decoration: none; 
+        border: 0; 
+        cursor: pointer; 
+        font-size: 1.1rem;
+        font-weight: 600;
+        margin-top: 1.5rem;
+      }
+      .btn:hover { background: #0b5ed7; }
+      .btn:disabled { background: #9bbdf7; cursor: not-allowed; }
+      .flash { 
+        padding: 1rem 1.2rem; 
+        background: #fff7cc; 
+        border: 1px solid #f0e2a2; 
+        border-radius: 6px; 
+        margin-bottom: 1.5rem; 
+        font-size: 1rem;
+      }
+      .flash.success { background: #d4edda; border-color: #c3e6cb; color: #155724; }
+      .flash.error { background: #f8d7da; border-color: #f5c6cb; color: #721c24; }
+      .flash.info { background: #d1ecf1; border-color: #bee5eb; color: #0c5460; }
+      input[type="file"] { 
+        width: 100%; 
+        padding: 1.5rem;
+        font-size: 1rem;
+        border: 2px dashed #0d6efd;
+        border-radius: 8px;
+        background: #f8f9fa;
+        cursor: pointer;
+        transition: all 0.3s;
+      }
+      input[type="file"]:hover {
+        background: #e9ecef;
+        border-color: #0b5ed7;
+      }
+      footer { 
+        margin-top: 3rem; 
+        padding-top: 2rem;
+        color: #777; 
+        font-size: 1rem; 
+        text-align: center; 
+        border-top: 1px solid #e0e0e0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="header">
+        <h1>🎙️ English Forced Aligner</h1>
+        <div style="display: flex; align-items: center; gap: 1rem;">
+          <span class="user-info">👤 {{ user.username }}</span>
+          <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+        </div>
+      </div>
+      
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+      {% endwith %}
+
+      <form action="{{ url_for('align') }}" method="post" enctype="multipart/form-data">
+        <div class="row">
+          <label>📂 Upload WAV/TXT/LAB Files (Multiple files allowed)</label>
+          <input type="file" name="files" accept=".wav,.txt,.lab" multiple required />
+          <div class="hint">
+            💡 <strong>Important:</strong> Both WAV and TXT/LAB files with the same name are required for alignment.<br>
+            Example: <code>sample.wav</code> + <code>sample.txt</code> (or <code>sample.lab</code>)
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" type="submit">🚀 Start Alignment</button>
+        </div>
+      </form>
+
+      <div class="row" style="border-top: 1px solid #e0e0e0; padding-top: 2rem;">
+        <h2 style="font-size: 1.4rem; color: #333; margin: 0 0 1rem 0;">Need automatic English transcription?</h2>
+        <p class="hint" style="margin-top: 0.5rem;">
+          Use our Whisper-based workflow to transcribe English WAV files and edit the text before alignment.
+        </p>
+        <a class="btn" href="{{ url_for('transcribe') }}" style="background: #198754; margin-top: 1rem;">🎧 Open English Transcriber</a>
+      </div>
+      
+      <div class="row" style="border-top: 1px solid #e0e0e0; padding-top: 2rem;">
+        <h2 style="font-size: 1.4rem;">Review aligned audio and TextGrids</h2>
+        <p class="hint">Upload matching WAV / TextGrid pairs. Each file gets its own waveform and tier view. New alignment results open in this view automatically.</p>
+        <a class="btn" href="{{ url_for('review.upload') }}">Open Waveform / TextGrid Review</a>
+      </div>
+
+      <!-- Feature description section -->
+      <div style="margin-top: 3rem; padding-top: 2rem; border-top: 2px solid #e0e0e0;">
+        <h2 style="font-size: 1.5rem; color: #333; margin-bottom: 1.5rem;">📖 About English Forced Aligner</h2>
+        
+        <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem;">
+          <h3 style="font-size: 1.2rem; color: #0d6efd; margin-top: 0;">🎯 Key Features</h3>
+          <ul style="line-height: 2; color: #555; margin: 0;">
+            <li><strong>Automatic Speech-Text Alignment:</strong> Automatically aligns audio files (WAV) with transcribed text (TXT/LAB) to generate word/phoneme-level timestamps.</li>
+            <li><strong>English Optimized:</strong> Uses forced alignment algorithms optimized for English speech data based on P2FA.</li>
+            <li><strong>TextGrid Output:</strong> Provides results in Praat-compatible TextGrid format for immediate use.</li>
+            <li><strong>Batch Processing:</strong> Process multiple audio files simultaneously (up to 100 files).</li>
+            <li><strong>🤖 Auto-Pronunciation Generation:</strong> Automatically generates pronunciations for unknown words using AI-powered grapheme-to-phoneme conversion (g2p-en).</li>
+          </ul>
+        </div>
+
+        <div style="background: #fff3cd; padding: 1.5rem; border-radius: 8px; border-left: 4px solid #ffc107;">
+          <h3 style="font-size: 1.2rem; color: #856404; margin-top: 0;">📝 How to Use</h3>
+          <ol style="line-height: 2; color: #555; margin: 0;">
+            <li>Prepare your <strong>WAV audio files</strong> (mono, 16kHz recommended) and corresponding <strong>TXT transcripts</strong></li>
+            <li>Ensure file names match: <code>audio1.wav</code> ↔ <code>audio1.txt</code></li>
+            <li>Click the upload button above and select all files</li>
+            <li>Click "Start Alignment" to process</li>
+            <li>Review each waveform and TextGrid, then download individual files or all pairs as a ZIP</li>
+          </ol>
+        </div>
+
+        <div style="background: #e7f3ff; padding: 1.5rem; border-radius: 8px; margin-top: 1.5rem;">
+          <h3 style="font-size: 1.2rem; color: #004085; margin-top: 0;">🔧 Technical Details</h3>
+          <ul style="line-height: 2; color: #555; margin: 0;">
+            <li><strong>Model:</strong> P2FA (Penn Forced Aligner) v1.003 - TIMIT-trained acoustic models</li>
+            <li><strong>Algorithm:</strong> HTK Viterbi forced alignment with PLP features</li>
+            <li><strong>Supported Sample Rates:</strong> 8kHz, 11.025kHz, 16kHz (auto-resampling available)</li>
+            <li><strong>Phoneme Set:</strong> CMU pronunciation dictionary (ARPABET)</li>
+            <li><strong>Unknown Word Handling:</strong> Automatically generates ARPABET pronunciations for missing words and saves to <code>dict.local</code> for future use</li>
+          </ul>
+        </div>
+      </div>
+
+      <footer>
+        &copy; 2025 English Forced Aligner | Based on P2FA (Penn Forced Aligner)
+      </footer>
+    </div>
+  </body>
+</html>

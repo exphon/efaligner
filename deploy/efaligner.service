@@ -1,0 +1,25 @@
+[Unit]
+Description=EFaligner web application
+After=network.target
+
+[Service]
+Type=simple
+User=tyoon
+Group=tyoon
+WorkingDirectory=/var/www/html/efaligner
+EnvironmentFile=/var/www/html/efaligner/.env
+Environment=EFALIGNER_HTTPS=1
+Environment=PYTHONUNBUFFERED=1
+Environment="PATH=/var/www/html/efaligner/.venv/bin:/home/tyoon/htk_install/bin:/usr/local/bin:/usr/bin:/bin:/home/tyoon/miniconda3/envs/espnet/bin"
+# align.py uses a shared tmp directory and dictionary; use one sync worker.
+ExecStart=/var/www/html/efaligner/.venv/bin/gunicorn --bind 127.0.0.1:5021 --workers 1 --timeout 300 --access-logfile - --error-logfile - webapp.app:app
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=310
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

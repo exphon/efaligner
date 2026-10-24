@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Transcription Results &mdash; English Forced Aligner</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        background: radial-gradient(circle at 20% 20%, #0ea5e9 0%, #1d4ed8 45%, #0f172a 100%);
+        color: #0f172a;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 3rem 1.5rem;
+        box-sizing: border-box;
+      }
+      .page-shell {
+        max-width: 1100px;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.94);
+        border-radius: 18px;
+        box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+        backdrop-filter: blur(12px);
+        overflow: hidden;
+      }
+      header {
+        padding: 2.5rem 3rem 2rem;
+        background: linear-gradient(120deg, rgba(14, 165, 233, 0.12), rgba(59, 130, 246, 0.18));
+        border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+      }
+      header h1 {
+        margin: 0;
+        font-size: 2rem;
+        color: #0f172a;
+      }
+      header p {
+        margin: 0.8rem 0 0 0;
+        color: #334155;
+        line-height: 1.6;
+      }
+      header a {
+        display: inline-block;
+        margin-top: 1.4rem;
+        color: #1d4ed8;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      header a:hover {
+        text-decoration: underline;
+      }
+      main {
+        padding: 2.5rem 3rem 3rem;
+      }
+      .flash-stack {
+        display: grid;
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
+      }
+      .flash {
+        padding: 0.85rem 1.1rem;
+        border-radius: 10px;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        background: rgba(241, 245, 249, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        color: #0f172a;
+      }
+      .flash.success {
+        background: rgba(220, 252, 231, 0.92);
+        border-color: rgba(74, 222, 128, 0.6);
+        color: #166534;
+      }
+      .flash.error {
+        background: rgba(254, 226, 226, 0.92);
+        border-color: rgba(248, 113, 113, 0.6);
+        color: #991b1b;
+      }
+      .flash.warning {
+        background: rgba(254, 249, 195, 0.92);
+        border-color: rgba(250, 204, 21, 0.6);
+        color: #92400e;
+      }
+      .transcribe-wrapper {
+        display: grid;
+        gap: 2rem;
+      }
+      .job-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 1rem;
+        padding: 1.2rem 1.5rem;
+        border-radius: 12px;
+        background: rgba(37, 99, 235, 0.08);
+        border: 1px solid rgba(37, 99, 235, 0.18);
+      }
+      .job-meta strong {
+        color: #1e293b;
+      }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.35rem 0.85rem;
+        background: rgba(34, 197, 94, 0.18);
+        color: #166534;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+      }
+      .file-list {
+        list-style: none;
+        margin: 0;
+        padding: 1.2rem 1.5rem;
+        border-radius: 12px;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        background: white;
+        display: grid;
+        gap: 0.6rem;
+      }
+      .file-list li {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        color: #475569;
+        font-size: 0.95rem;
+      }
+      .file-list li.active {
+        color: #1d4ed8;
+        font-weight: 600;
+      }
+      .file-index {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.8rem;
+        height: 1.8rem;
+        border-radius: 50%;
+        background: rgba(37, 99, 235, 0.1);
+        color: #1d4ed8;
+        font-size: 0.85rem;
+        flex-shrink: 0;
+      }
+      .badge-saved {
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+        background: rgba(34, 197, 94, 0.15);
+        color: #15803d;
+        font-size: 0.75rem;
+        font-weight: 600;
+      }
+      .pager-shell {
+        position: relative;
+        display: grid;
+        gap: 1.5rem;
+      }
+      .page-indicator {
+        text-align: center;
+        font-size: 1rem;
+        color: #1e293b;
+      }
+      .nav-arrow {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 3rem;
+        height: 3rem;
+        border-radius: 50%;
+        background: rgba(15, 23, 42, 0.08);
+        color: #0f172a;
+        text-decoration: none;
+        font-size: 1.8rem;
+        transition: background 0.2s ease;
+      }
+      .nav-arrow:hover {
+        background: rgba(37, 99, 235, 0.2);
+      }
+      .nav-arrow.disabled {
+        pointer-events: none;
+        opacity: 0.35;
+      }
+      .nav-arrow-left {
+        left: -1.2rem;
+      }
+      .nav-arrow-right {
+        right: -1.2rem;
+      }
+      .player-card {
+        border-radius: 16px;
+        padding: 1.8rem;
+        background: white;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      }
+      .waveform {
+        width: 100%;
+        height: 140px;
+        background: #f1f5f9;
+        border-radius: 10px;
+        overflow: hidden;
+        margin-bottom: 1.2rem;
+      }
+      .player-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+      }
+      .play-btn {
+        padding: 0.65rem 1.4rem;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #0ea5e9, #2563eb);
+        color: white;
+        font-weight: 600;
+        border: none;
+        cursor: pointer;
+        transition: transform 0.2s ease;
+      }
+      .play-btn:hover {
+        transform: translateY(-1px);
+      }
+      .stop-btn {
+        padding: 0.65rem 1.2rem;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.1);
+        color: #0f172a;
+        font-weight: 600;
+        border: none;
+        cursor: pointer;
+        transition: transform 0.2s ease;
+      }
+      .stop-btn:hover {
+        transform: translateY(-1px);
+        background: rgba(15, 23, 42, 0.18);
+      }
+      .transcript-columns {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+      .transcript-card {
+        padding: 1.6rem;
+        border-radius: 14px;
+        background: white;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        display: grid;
+        gap: 1rem;
+      }
+      .transcript-card h3 {
+        margin: 0;
+        font-size: 1.1rem;
+        color: #0f172a;
+      }
+      .auto-text {
+        white-space: pre-wrap;
+        font-size: 0.98rem;
+        line-height: 1.6;
+        color: #1e293b;
+        background: #f8fafc;
+        border-radius: 10px;
+        padding: 1rem;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+      }
+      .manual-form {
+        display: grid;
+        gap: 0.8rem;
+      }
+      .manual-textarea {
+        width: 100%;
+        min-height: 220px;
+        padding: 1rem 1.2rem;
+        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        font-size: 1rem;
+        line-height: 1.6;
+        resize: vertical;
+        color: #0f172a;
+        background: #f8fafc;
+        box-sizing: border-box;
+        max-width: 100%;
+        margin: 0;
+      }
+      .manual-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 1rem;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.9rem 1.6rem;
+        border-radius: 999px;
+        border: none;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 1rem;
+        text-decoration: none;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+      .btn-primary {
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
+        color: white;
+        box-shadow: 0 12px 24px rgba(37, 99, 235, 0.3);
+      }
+      .btn-secondary {
+        background: white;
+        border: 1px solid rgba(37, 99, 235, 0.35);
+        color: #1d4ed8;
+      }
+      .btn-secondary:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 12px 24px rgba(37, 99, 235, 0.18);
+      }
+      .zip-download {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 1.5rem;
+        gap: 1rem;
+      }
+      .zip-btn {
+        background: linear-gradient(135deg, #22c55e, #16a34a);
+        color: white;
+        box-shadow: 0 10px 24px rgba(34, 197, 94, 0.28);
+      }
+      .zip-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 14px 28px rgba(34, 197, 94, 0.32);
+      }
+      .hint-text {
+        color: #64748b;
+        font-size: 0.9rem;
+        line-height: 1.6;
+      }
+      @media (max-width: 1024px) {
+        .nav-arrow-left {
+          left: -0.2rem;
+        }
+        .nav-arrow-right {
+          right: -0.2rem;
+        }
+      }
+      @media (max-width: 768px) {
+        body {
+          padding: 2rem 1rem;
+        }
+        .page-shell {
+          border-radius: 14px;
+        }
+        header, main {
+          padding: 2rem;
+        }
+        .nav-arrow {
+          display: none;
+        }
+      }
+      @media (max-width: 600px) {
+        .manual-actions { flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; }
+        .manual-actions .btn { flex: 1; min-width: 0; min-height: 3.2rem; padding: 0.7rem 0.5rem; font-size: 0.82rem; line-height: 1.35; }
+      }
+    </style>
+    <script src="{{ url_for('static', filename='vendor/wavesurfer/wavesurfer.min.js') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/transcribe-actions.js', v='1') }}"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header>
+        <h1>Whisper transcription results</h1>
+        <p>Review English transcription output for each WAV file, listen to the audio, and store manual corrections for export.</p>
+        <a href="{{ url_for('transcribe') }}">&larr; Start another transcription job</a>
+      </header>
+      <main>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        {% if entry %}
+        <section class="transcribe-wrapper">
+          <div class="job-meta">
+            <div><strong>Job ID:</strong> {{ job_id }}</div>
+            <div><strong>Current file:</strong> {{ entry.wav | e }}</div>
+            <div><strong>Page:</strong> {{ page }} / {{ total_pages }}</div>
+            {% if model_name %}<div><strong>Model:</strong> {{ model_name }}</div>{% endif %}
+            {% if all_done %}
+            <div class="status-pill">All manual transcripts are saved</div>
+            {% endif %}
+          </div>
+
+          <ul class="file-list">
+            {% for item in files_meta %}
+            <li class="{% if entry and item.wav == entry.wav %}active{% endif %}">
+              <span class="file-index">{{ loop.index }}</span>
+              <span>{{ item.wav | e }}</span>
+              {% if item.manual_saved %}<span class="badge-saved">Saved</span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+
+          <div class="pager-shell">
+            <div class="page-indicator">Page {{ page }} of {{ total_pages }}</div>
+            {% if prev_url %}
+            <a class="nav-arrow nav-arrow-left" href="{{ prev_url }}" aria-label="Previous page">&lsaquo;</a>
+            {% else %}
+            <span class="nav-arrow nav-arrow-left disabled" aria-hidden="true">&lsaquo;</span>
+            {% endif %}
+            {% if next_url %}
+            <a class="nav-arrow nav-arrow-right" href="{{ next_url }}" aria-label="Next page">&rsaquo;</a>
+            {% else %}
+            <span class="nav-arrow nav-arrow-right disabled" aria-hidden="true">&rsaquo;</span>
+            {% endif %}
+
+            <div class="player-card">
+              <div id="waveform" class="waveform"></div>
+              <div class="player-controls">
+                <button id="playPause" class="play-btn" type="button">Play</button>
+                <button id="stopPlayback" class="stop-btn" type="button" disabled>Stop</button>
+                <span class="hint-text">Click anywhere on the waveform to jump to that position.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="transcript-columns">
+            <article class="transcript-card">
+              <h3>Automatic English transcript</h3>
+              <div class="auto-text">{{ auto_text | e }}</div>
+            </article>
+            <article class="transcript-card">
+              <h3>Manual transcript (saved as {{ entry.txt | e }})</h3>
+              <form class="manual-form" method="post" action="{{ url_for('save_transcription') }}">
+                <input type="hidden" name="csrf_token" value="{{ transcript_csrf() }}" />
+                <textarea class="manual-textarea" name="manual_text" required>{{ manual_text | e }}</textarea>
+                <div class="manual-actions">
+                  <input type="hidden" name="job_id" value="{{ job_id }}" />
+                  <input type="hidden" name="wav_name" value="{{ entry.wav | e }}" />
+                  <input type="hidden" name="page" value="{{ page }}" />
+                  <button class="btn btn-primary" type="submit" formaction="{{ url_for('align_transcription') }}" data-run-alignment>Run alignment</button>
+                  <button class="btn btn-secondary" type="submit">Save manual transcript</button>
+                </div>
+                <p class="hint-text" data-alignment-status role="status">Run alignment saves the current editor text and aligns this WAV, then opens the waveform / TextGrid review.</p>
+              </form>
+            </article>
+          </div>
+
+          <div class="zip-download">
+            <div class="hint-text">Download everything once you finish editing.</div>
+            <a class="btn zip-btn" href="{{ url_for('download_transcription_zip', job_id=job_id) }}">Download WAV + TXT ZIP</a>
+          </div>
+        </section>
+        {% else %}
+        <p class="hint-text">Transcription data is unavailable. Start a new job and try again.</p>
+        {% endif %}
+      </main>
+    </div>
+
+    {% if audio_url %}
+    <script>
+      (function () {
+        'use strict';
+        if (!window.WaveSurfer) {
+          return;
+        }
+
+        const audioUrl = {{ audio_url | tojson }};
+        const playButton = document.getElementById("playPause");
+        const stopButton = document.getElementById("stopPlayback");
+        if (!audioUrl || !playButton || !stopButton) {
+          return;
+        }
+
+        const wavesurfer = WaveSurfer.create({
+          container: "#waveform",
+          waveColor: "#38bdf8",
+          progressColor: "#1d4ed8",
+          cursorColor: "#0f172a",
+          barWidth: 2,
+          barRadius: 2,
+          height: 140,
+          responsive: true,
+          normalize: true,
+        });
+        wavesurfer.load(audioUrl);
+
+        function updateLabel(isPlaying) {
+          playButton.textContent = isPlaying ? "Pause" : "Play";
+        }
+
+        playButton.addEventListener("click", function (event) {
+          event.preventDefault();
+          wavesurfer.playPause();
+        });
+
+        stopButton.addEventListener("click", function (event) {
+          event.preventDefault();
+          wavesurfer.stop();
+          updateLabel(false);
+        });
+
+        wavesurfer.on("ready", function () {
+          playButton.disabled = false;
+          stopButton.disabled = false;
+          updateLabel(false);
+        });
+
+        wavesurfer.on("play", function () {
+          updateLabel(true);
+        });
+
+        wavesurfer.on("pause", function () {
+          updateLabel(false);
+        });
+
+        wavesurfer.on("finish", function () {
+          updateLabel(false);
+        });
+      })();
+    </script>
+    {% endif %}
+  </body>
+</html>
