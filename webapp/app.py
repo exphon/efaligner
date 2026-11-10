@@ -201,18 +201,42 @@ def run_align(wav_path: Path, txt_path: Path, out_path: Path) -> tuple[bool, str
     return success, payload
 
 
-def make_zip(job_dir: Path, zip_path: Path, upload_dir: Optional[Path] = None) -> None:
-    """Keep TextGrid results and uploaded WAV/transcript files together at ZIP root."""
+ZIP_EXTS = ALLOWED_WAV_EXTS | ALLOWED_TXT_EXTS | {".textgrid"}
 
+
+def make_zip(job_dir: Path, zip_path: Path) -> None:
+    """Archive the job directory flat: TextGrids next to the WAV/TXT they came from.
+
+    review.json, edit history, temp dirs and the previous archive are left out.
+    """
     with ZipFile(zip_path, "w", compression=ZIP_DEFLATED) as archive:
-        for textgrid in sorted(job_dir.iterdir()):
-            if textgrid.is_file() and textgrid.suffix.lower() == ".textgrid":
-                archive.write(textgrid, arcname=textgrid.name)
+        for item in sorted(job_dir.iterdir()):
+            if item.is_file() and item.suffix.lower() in ZIP_EXTS:
+                archive.write(item, arcname=item.name)
 
-        if upload_dir and upload_dir.exists():
-            for original in sorted(upload_dir.glob("*")):
-                if original.is_file():
-                    archive.write(original, arcname=original.name)
+
+def merge_legacy_uploads(uploads_root: Path, jobs_root: Path) -> None:
+    """Move WAV/TXT from the old data/uploads/<job> dirs next to their TextGrids in data/jobs/<job>."""
+    if not uploads_root.is_dir():
+        return
+    for src in sorted(uploads_root.iterdir()):
+        if not src.is_dir():
+            continue
+        dst = jobs_root / src.name
+        if not dst.exists():
+            src.rename(dst)
+            continue
+        for item in src.iterdir():
+            if item.is_file() and not (dst / item.name).exists():
+                item.rename(dst / item.name)
+        try:
+            src.rmdir()
+        except OSError:
+            pass  # something unexpected is left behind; keep it for inspection
+    try:
+        uploads_root.rmdir()
+    except OSError:
+        pass
 
 
 def create_app():
@@ -296,13 +320,15 @@ def create_app():
             print("Default guest account created: EAligner / Engl!sh")
 
     data_root = WEBAPP_ROOT / "data"
-    uploads_root = data_root / "uploads"
+    # Each alignment job keeps its uploaded WAV/TXT and the resulting TextGrids
+    # in one directory, data/jobs/<job_id>, so they stay together on disk and in the ZIP.
     jobs_root = data_root / "jobs"
     transcribe_jobs_root = data_root / "transcribe_jobs"
-    for directory in (data_root, uploads_root, jobs_root, transcribe_jobs_root):
+    for directory in (data_root, jobs_root, transcribe_jobs_root):
         directory.mkdir(parents=True, exist_ok=True)
+    merge_legacy_uploads(data_root / "uploads", jobs_root)
 
-    register_review(app, uploads_root, jobs_root, review_filename, is_valid_wav_header,
+    register_review(app, jobs_root, review_filename, is_valid_wav_header,
                     lambda wav, text, out: run_segment_align(EFALIGNER_ROOT, wav, text, out, timeout=180))
 
     manifest_filename = "job.json"
@@ -762,26 +788,24 @@ English Forced Aligner Team
             return redirect(return_url)
 
         alignment_id = uuid.uuid4().hex[:12]
-        audio_dir, result_dir = uploads_root / alignment_id, jobs_root / alignment_id
+        alignment_dir = jobs_root / alignment_id
         try:
-            audio_dir.mkdir(parents=True)
-            result_dir.mkdir(parents=True)
-            wav_path, txt_path = audio_dir / wav_name, audio_dir / txt_name
+            alignment_dir.mkdir(parents=True)
+            wav_path, txt_path = alignment_dir / wav_name, alignment_dir / txt_name
             shutil.copyfile(source_wav, wav_path)
             txt_path.write_text(manual_text, encoding="utf-8")
-            output = result_dir / (Path(wav_name).stem + ".TextGrid")
+            output = alignment_dir / (Path(wav_name).stem + ".TextGrid")
             ok, log = run_segment_align(EFALIGNER_ROOT, wav_path, txt_path, output, timeout=180)
             if not ok:
                 raise ValueError("Alignment failed")
             grid_for_review(output)
-            save_review(result_dir, [{"wav": wav_name, "txt": txt_name, "out": output.name,
+            save_review(alignment_dir, [{"wav": wav_name, "txt": txt_name, "out": output.name,
                         "ok": True, "log": log, "preview": safe_text_preview(manual_text)}],
                         current_user.get_id(), source="transcription",
                         transcription={"job_id": job_id, "page": page})
         except Exception:
             app.logger.exception("Could not align manual transcript")
-            shutil.rmtree(audio_dir, ignore_errors=True)
-            shutil.rmtree(result_dir, ignore_errors=True)
+            shutil.rmtree(alignment_dir, ignore_errors=True)
             flash("Alignment failed. Your edited transcript was saved. Check the transcript and try again.", "error")
             return redirect(return_url)
         return redirect(url_for("review.job", job_id=alignment_id))
@@ -845,8 +869,7 @@ English Forced Aligner Team
             return redirect(url_for("index"))
 
         job_id = uuid.uuid4().hex[:12]
-        job_upload_dir = uploads_root / job_id
-        job_out_dir = jobs_root / job_id
+        job_dir = jobs_root / job_id
         incoming_files = [f for f in request.files.getlist("files") if f and f.filename]
         if not incoming_files:
             flash("Upload WAV and TXT/LAB files first.", "error")
@@ -890,8 +913,7 @@ English Forced Aligner Team
             flash("Pairing failed — " + " | ".join(details), "error")
             return redirect(url_for("index"))
 
-        job_upload_dir.mkdir(parents=True, exist_ok=True)
-        job_out_dir.mkdir(parents=True, exist_ok=True)
+        job_dir.mkdir(parents=True, exist_ok=True)
         wav_paths: List[Path] = []
         txt_paths: List[Path] = []
         previews: Dict[str, str] = {}
@@ -906,7 +928,7 @@ English Forced Aligner Team
             if filename not in file_map:
                 continue
             file_type, _ = file_map[filename]
-            destination = job_upload_dir / filename
+            destination = job_dir / filename
             storage.save(destination)
 
             if app.config["ENABLE_CLAMAV_SCAN"]:
@@ -916,8 +938,7 @@ English Forced Aligner Team
                 elif clamscan_available():
                     clean, _ = scan_with_clamav(destination)
                 if not clean:
-                    shutil.rmtree(job_upload_dir, ignore_errors=True)
-                    shutil.rmtree(job_out_dir, ignore_errors=True)
+                    shutil.rmtree(job_dir, ignore_errors=True)
                     flash(f"Blocked suspicious file: {filename}", "error")
                     return redirect(url_for("index"))
 
@@ -958,7 +979,7 @@ English Forced Aligner Team
 
         results: List[Dict[str, Any]] = []
         for wav_path, txt_path in pairs:
-            out_textgrid = job_out_dir / (stem(wav_path) + ".TextGrid")
+            out_textgrid = job_dir / (stem(wav_path) + ".TextGrid")
             ok, log_message = run_align(wav_path, txt_path, out_textgrid)
             results.append(
                 {
@@ -971,7 +992,7 @@ English Forced Aligner Team
                 }
             )
 
-        save_review(job_out_dir, results, current_user.get_id())
+        save_review(job_dir, results, current_user.get_id())
         return redirect(url_for("review.job", job_id=job_id))
 
     @app.route("/download/<job_id>/<path:filename>")
@@ -996,7 +1017,6 @@ English Forced Aligner Team
         if not re.fullmatch(r"[a-f0-9]{12}", job_id):
             abort(404)
         job_out_dir = jobs_root / job_id
-        job_upload_dir = uploads_root / job_id
         if (job_out_dir / "review.json").exists():
             owned_review(jobs_root, job_id)
         if not job_out_dir.exists():
@@ -1004,7 +1024,7 @@ English Forced Aligner Team
 
         zip_path = job_out_dir / f"{job_id}.zip"
         # Rebuild so jobs created before the flat ZIP layout also download correctly.
-        make_zip(job_out_dir, zip_path, job_upload_dir)
+        make_zip(job_out_dir, zip_path)
 
         # Keep WAV and TextGrid files available after ZIP downloads for review.
 

@@ -134,6 +134,43 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.client.get(response.headers["Location"]).text.count("data-review-card"), 2)
 
+    def test_wav_and_textgrid_share_one_job_directory_and_zip(self):
+        def alignment(wav, transcript, output):
+            # The TextGrid must be written next to the uploaded WAV/TXT.
+            self.assertEqual(output.parent, wav.parent)
+            self.assertEqual(output.parent, transcript.parent)
+            output.write_bytes(self.grid_path.read_bytes())
+            return True, "OK"
+        files = [(io.BytesIO(self.audio), "same-dir.wav"), (io.BytesIO(b"train"), "same-dir.txt")]
+        with patch("webapp.app.run_align", alignment):
+            response = self.client.post("/align", data={"files": files})
+        job = response.headers["Location"].rsplit("/", 1)[1]
+        job_dir = self.root / "data" / "jobs" / job
+        self.assertEqual({"same-dir.wav", "same-dir.txt", "same-dir.TextGrid"},
+                         {p.name for p in job_dir.iterdir() if p.suffix.lower() in {".wav", ".txt", ".textgrid"}})
+        self.assertFalse((self.root / "data" / "uploads").exists())
+        with self.client.get("/download_zip/" + job) as archive:
+            with ZipFile(io.BytesIO(archive.data)) as zip_file:
+                self.assertEqual(set(zip_file.namelist()), {"same-dir.wav", "same-dir.txt", "same-dir.TextGrid"})
+        with self.client.get(f"/review/{job}/audio/0") as audio:
+            self.assertEqual(audio.status_code, 200)
+
+    def test_legacy_uploads_are_moved_next_to_their_textgrids(self):
+        from webapp.app import merge_legacy_uploads
+        uploads, jobs = self.root / "legacy-uploads", self.root / "legacy-jobs"
+        (uploads / "aaa").mkdir(parents=True)
+        (uploads / "aaa" / "a.wav").write_bytes(b"wav")
+        (uploads / "aaa" / "a.txt").write_text("a")
+        (jobs / "aaa").mkdir(parents=True)
+        (jobs / "aaa" / "a.TextGrid").write_text("grid")
+        (uploads / "bbb").mkdir()
+        (uploads / "bbb" / "b.wav").write_bytes(b"wav")
+        merge_legacy_uploads(uploads, jobs)
+        self.assertEqual({p.name for p in (jobs / "aaa").iterdir()}, {"a.wav", "a.txt", "a.TextGrid"})
+        self.assertEqual({p.name for p in (jobs / "bbb").iterdir()}, {"b.wav"})
+        self.assertFalse(uploads.exists())
+        merge_legacy_uploads(uploads, jobs)  # nothing left to do, must not fail
+
     def test_download_path_restrictions(self):
         for url in ("/download_zip/invalid", "/download/invalid/users.db", "/review/invalid"):
             self.assertEqual(self.client.get(url).status_code, 404)

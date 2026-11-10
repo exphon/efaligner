@@ -76,7 +76,7 @@ def review_filename(filename):
     return name
 
 
-def register_review(app, uploads_root, jobs_root, sanitize_filename, valid_wav, align_segment):
+def register_review(app, jobs_root, sanitize_filename, valid_wav, align_segment):
     blueprint = Blueprint("review", __name__)
 
     @blueprint.route("/review", methods=["GET", "POST"])
@@ -113,20 +113,20 @@ def register_review(app, uploads_root, jobs_root, sanitize_filename, valid_wav, 
                 return render_template("review_upload.html", form=form), 400
 
             job_id = uuid.uuid4().hex[:12]
-            audio_dir, job_dir = uploads_root / job_id, jobs_root / job_id
-            audio_dir.mkdir(parents=True)
+            # WAV and TextGrid of a pair live in the same job directory.
+            job_dir = jobs_root / job_id
             job_dir.mkdir(parents=True)
             results = []
             try:
                 for pair in pairs.values():
                     wav_name, wav_file = pair[".wav"]
                     grid_name, grid_file = pair[".textgrid"]
-                    wav_file.save(audio_dir / wav_name)
+                    wav_file.save(job_dir / wav_name)
                     grid_file.save(job_dir / grid_name)
                     # Keep one card per pair, even if that particular pair fails.
                     ok, message = True, ""
                     try:
-                        if not valid_wav(audio_dir / wav_name):
+                        if not valid_wav(job_dir / wav_name):
                             raise ValueError("This is not a valid WAV file.")
                         grid_for_review(job_dir / grid_name)
                     except ValueError as exc:
@@ -135,7 +135,6 @@ def register_review(app, uploads_root, jobs_root, sanitize_filename, valid_wav, 
                                     "ok": ok, "log": message, "preview": ""})
                 save_review(job_dir, results, current_user.get_id(), source="upload")
             except Exception:
-                shutil.rmtree(audio_dir, ignore_errors=True)
                 shutil.rmtree(job_dir, ignore_errors=True)
                 raise
             return redirect(url_for("review.job", job_id=job_id))
@@ -175,7 +174,7 @@ def register_review(app, uploads_root, jobs_root, sanitize_filename, valid_wav, 
     @login_required
     def audio(job_id, index):
         item = item_for(job_id, index)
-        return send_from_directory(uploads_root / job_id, item["wav"], conditional=True,
+        return send_from_directory(jobs_root / job_id, item["wav"], conditional=True,
                                    mimetype="audio/wav", max_age=0)
 
     @blueprint.route("/review/<job_id>/realign/<int:index>", methods=["POST"])
@@ -195,7 +194,7 @@ def register_review(app, uploads_root, jobs_root, sanitize_filename, valid_wav, 
             transcript = payload.get("transcript", "")
             if not isinstance(transcript, str):
                 raise ValueError("The transcript must be text.")
-            realign_region(path, uploads_root / job_id / item["wav"], index, payload.get("revision"),
+            realign_region(path, jobs_root / job_id / item["wav"], index, payload.get("revision"),
                            start, end, transcript, align_segment, grid_for_review)
         except EditConflict as exc:
             return jsonify(error=str(exc)), 409
