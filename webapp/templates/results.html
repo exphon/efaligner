@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/review.css', v='2') }}">
   <script defer src="{{ url_for('static', filename='vendor/wavesurfer/wavesurfer.min.js') }}"></script>
   <script defer src="{{ url_for('static', filename='vendor/wavesurfer/regions.min.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='js/review.js', v='2') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/review.js', v='3') }}"></script>
 </head>
 <body>
 <main class="review-page">
@@ -63,7 +63,7 @@
       <p class="review-detail" data-detail>Click a TextGrid interval to see its label, start and end times, and hear that segment.</p>
       <form class="realign-editor" data-edit-form method="post">
         <h3>Correct transcript &amp; realign selection</h3>
-        <p>Turn on <strong>Select region</strong> and drag on the waveform, or click a TextGrid interval. Drag the selection handles or enter exact times. Include complete words and a little surrounding silence, then enter only the speech heard in that range.</p>
+        <p>Turn on <strong>Select region</strong> and drag on the waveform, or click a TextGrid interval. Drag the selection handles or enter exact times. Include complete words and a little surrounding silence, then enter only the speech heard in that range. Clicking an utterance interval fills in its current transcript so the whole utterance can be corrected; its label is updated on save.</p>
         <fieldset data-edit-fields disabled>
           <div class="realign-range">
             <label>Start (s)<input data-start type="number" step="any" required></label>

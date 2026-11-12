@@ -76,15 +76,21 @@
         get('[data-undo]').disabled = busy || !grid.can_undo;
         get('[data-original]').hidden = !grid.has_original;
       }
-      function suggestTranscript() {
+      const isUtteranceTier = tier => ['utterance', 'utterances', '발화'].includes(tier.name.toLowerCase().trim());
+      function suggestTranscript(source = null) {
+        if (!selected) return;
+        // A clicked utterance interval offers its own label, so the whole utterance can be edited.
+        if (source && isUtteranceTier(source.tier) && source.interval.text.trim()) {
+          transcript.value = source.interval.text; return;
+        }
         const tier = grid.tiers.find(t => ['word', 'words', '단어'].includes(t.name.toLowerCase().trim()))
-          || grid.tiers.find(t => ['utterance', 'utterances', '발화'].includes(t.name.toLowerCase().trim()));
-        if (tier && selected) {
+          || grid.tiers.find(isUtteranceTier);
+        if (tier) {
           transcript.value = tier.intervals.filter(i => i.end > selected.start && i.start < selected.end)
             .map(i => i.text).filter(t => !['', 'sil', 'sp'].includes(t.trim().toLowerCase())).join(' ');
         }
       }
-      function updateSelection(start, end, suggest = true) {
+      function updateSelection(start, end, suggest = true, source = null) {
         if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return;
         const lower = Math.max(0, grid.xmin), upper = Math.min(duration, grid.xmax);
         start = Math.min(upper, Math.max(lower, start));
@@ -97,7 +103,7 @@
         if (activeRegion) activeRegion.setOptions({start, end});
         else activeRegion = regions.addRegion({start, end, color: '#2563eb25', drag: true, resize: true});
         syncingRegion = false;
-        if (suggest && !transcriptDirty) suggestTranscript();
+        if (suggest && !transcriptDirty) suggestTranscript(source);
         editActions();
       }
       regions.on('region-created', region => {
@@ -121,7 +127,7 @@
         if (selectedButton) selectedButton.classList.remove('selected');
         selectedButton = button; button.classList.add('selected');
         transcriptDirty = false;
-        updateSelection(interval.start, interval.end);
+        updateSelection(interval.start, interval.end, true, {interval, tier});
         get('[data-detail]').textContent = `${tier.name} · ${interval.text || '(empty)'} · ${seconds(interval.start)}–${seconds(interval.end)} s · duration ${seconds(interval.end - interval.start)} s`;
         if (selected.end > selected.start) player.play(selected.start, selected.end).catch(fail);
         else { player.pause(); player.setTime(selected.start); }
