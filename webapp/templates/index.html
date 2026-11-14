@@ -96,6 +96,39 @@
         background: #e9ecef;
         border-color: #0b5ed7;
       }
+      .btn-success { background: #198754; }
+      .btn-success:hover { background: #157347; }
+      .btn-outline {
+        background: #fff;
+        border: 1px solid #1d4ed8;
+        color: #1d4ed8;
+      }
+      .btn-outline:hover { background: #e0e7ff; }
+      .tool-card {
+        margin: 2rem 0;
+        padding: 1.5rem 1.75rem;
+        border-radius: 10px;
+        border: 1px solid #c7d2fe;
+        background: #f1f5ff;
+      }
+      .tool-card h2 {
+        font-size: 1.4rem;
+        color: #1d4ed8;
+        margin: 0 0 0.6rem 0;
+      }
+      .tool-card .desc {
+        color: #4b5563;
+        line-height: 1.6;
+        margin: 0 0 1rem 0;
+      }
+      .tool-card .btn { margin-top: 1rem; }
+      .tool-card .row { margin: 1rem 0 0 0; padding: 0; }
+      .tool-card--whisper { background: #ecfdf5; border-color: #a7f3d0; }
+      .tool-card--whisper h2 { color: #047857; }
+      .tool-card--align { background: #f0f9ff; border-color: #bae6fd; }
+      .tool-card--align h2 { color: #0d6efd; }
+      .tool-card--align input[type="file"] { background: #fff; }
+      .tool-card--align input[type="file"]:hover { background: #e9ecef; }
       footer { 
         margin-top: 3rem; 
         padding-top: 2rem;
@@ -124,32 +157,34 @@
       {% endif %}
       {% endwith %}
 
-      <form action="{{ url_for('align') }}" method="post" enctype="multipart/form-data">
-        <div class="row">
-          <label>📂 Upload WAV/TXT/LAB Files (Multiple files allowed)</label>
-          <input type="file" name="files" accept=".wav,.txt,.lab" multiple required />
-          <div class="hint">
-            💡 <strong>Important:</strong> Both WAV and TXT/LAB files with the same name are required for alignment.<br>
-            Example: <code>sample.wav</code> + <code>sample.txt</code> (or <code>sample.lab</code>)
-          </div>
-        </div>
-        <div class="row">
-          <button class="btn" type="submit">🚀 Start Alignment</button>
-        </div>
-      </form>
-
-      <div class="row" style="border-top: 1px solid #e0e0e0; padding-top: 2rem;">
-        <h2 style="font-size: 1.4rem; color: #333; margin: 0 0 1rem 0;">Need automatic English transcription?</h2>
-        <p class="hint" style="margin-top: 0.5rem;">
-          Use our Whisper-based workflow to transcribe English WAV files and edit the text before alignment.
-        </p>
-        <a class="btn" href="{{ url_for('transcribe') }}" style="background: #198754; margin-top: 1rem;">🎧 Open English Transcriber</a>
+      <div class="tool-card tool-card--whisper">
+        <h2>📝 Whisper-based Transcription</h2>
+        <p class="desc">Use our Whisper-based workflow to transcribe English WAV files and edit the text before alignment.</p>
+        <a class="btn btn-success" href="{{ url_for('transcribe') }}">🎧 Open English Transcriber</a>
       </div>
-      
-      <div class="row" style="border-top: 1px solid #e0e0e0; padding-top: 2rem;">
-        <h2 style="font-size: 1.4rem;">Review aligned audio and TextGrids</h2>
-        <p class="hint">Upload matching WAV / TextGrid pairs. Each file gets its own waveform and tier view. New alignment results open in this view automatically.</p>
-        <a class="btn" href="{{ url_for('review.upload') }}">Open Waveform / TextGrid Review</a>
+
+      <div class="tool-card tool-card--align">
+        <h2>🎯 Forced Alignment</h2>
+        <p class="desc">Upload WAV files together with matching TXT/LAB transcripts to generate TextGrid files with word and phone boundaries.</p>
+        <form action="{{ url_for('align') }}" method="post" enctype="multipart/form-data">
+          <div class="row">
+            <label>📂 Upload WAV/TXT/LAB Files (Multiple files allowed)</label>
+            <input type="file" name="files" accept=".wav,.txt,.lab" multiple required />
+            <div class="hint">
+              💡 <strong>Important:</strong> Both WAV and TXT/LAB files with the same name are required for alignment.<br>
+              Example: <code>sample.wav</code> + <code>sample.txt</code> (or <code>sample.lab</code>)
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn" type="submit">🚀 Start Alignment</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="tool-card">
+        <h2>🔍 Review Aligned Audio and TextGrids</h2>
+        <p class="desc">Upload matching WAV / TextGrid pairs. Each file gets its own waveform and tier view. New alignment results open in this view automatically.</p>
+        <a class="btn btn-outline" href="{{ url_for('review.upload') }}">Open Waveform / TextGrid Review</a>
       </div>
 
       <!-- Feature description section -->
