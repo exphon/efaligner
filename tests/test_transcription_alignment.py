@@ -70,6 +70,66 @@ class TranscriptionAlignmentTests(unittest.TestCase):
         self.assertEqual((self.directory/'second.txt').read_text(), 'save only')
         self.assertEqual((self.directory/'first.txt').read_text(), 'previous manual text')
 
+    def test_forced_align_button_sits_right_of_save_and_waits_for_other_files(self):
+        page = self.client.get(f'/transcribe/{self.job}?page=2').text
+        self.assertLess(page.index('>Save manual transcript<'), page.index('formaction="/transcribe/align-all"'))
+        self.assertRegex(page, r'formaction="/transcribe/align-all" data-align-all disabled')
+        self.assertIn('first.wav', page.split('data-alignment-status')[1])
+        self.entries[0]['manual_saved'] = True; self.write_manifest()
+        page = self.client.get(f'/transcribe/{self.job}?page=2').text
+        self.assertRegex(page, r'formaction="/transcribe/align-all" data-align-all>')
+
+    def test_forced_align_saves_current_text_and_aligns_every_file(self):
+        self.entries[0]['manual_saved'] = True; self.write_manifest()
+        aligned = []
+        def align(root, wav, transcript, output, timeout):
+            aligned.append((wav.name, transcript.read_text()))
+            parselmouth.TextGrid(0, 2, 'phone word', '').save_as_text_file(str(output))
+            return True, 'OK'
+        with patch('webapp.app.run_segment_align', align):
+            result = self.client.post('/transcribe/align-all', data=self.form('final second text'))
+        self.assertEqual(result.status_code, 302)
+        self.assertRegex(result.location, r'/review/[a-f0-9]{12}$')
+        self.assertEqual(aligned, [('first.wav', 'previous manual text'), ('second.wav', 'final second text')])
+        self.assertEqual((self.directory/'second.txt').read_text(), 'final second text')
+        job = result.location.split('/')[-1]
+        data = json.loads((self.root/'data/jobs'/job/'review.json').read_text())
+        self.assertEqual([r['wav'] for r in data['results']], ['first.wav', 'second.wav'])
+        self.assertTrue(all(r['ok'] for r in data['results']))
+        self.assertEqual(data['transcription'], {'job_id': self.job, 'page': 2})
+        page = self.client.get(result.location)
+        self.assertEqual(page.text.count('data-review-card'), 2)
+        with self.client.get('/download_zip/'+job) as response, ZipFile(io.BytesIO(response.data)) as z:
+            self.assertEqual(set(z.namelist()), {'first.wav', 'first.txt', 'first.TextGrid',
+                                                 'second.wav', 'second.txt', 'second.TextGrid'})
+
+    def test_forced_align_refuses_until_every_transcript_is_saved(self):
+        before = set((self.root/'data/jobs').iterdir())
+        with patch('webapp.app.run_segment_align') as align:
+            result = self.client.post('/transcribe/align-all', data=self.form('second saved now'))
+            align.assert_not_called()
+        self.assertIn(f'/transcribe/{self.job}', result.location)
+        self.assertEqual((self.directory/'second.txt').read_text(), 'second saved now')
+        self.assertIn('first.wav', self.client.get(result.location).text)
+        self.assertEqual(set((self.root/'data/jobs').iterdir()), before)
+
+    def test_forced_align_reports_per_file_failures_instead_of_aborting(self):
+        self.entries[0]['manual_saved'] = True; self.write_manifest()
+        def align(root, wav, transcript, output, timeout):
+            if wav.name == 'first.wav':
+                return False, 'HVite failed'
+            parselmouth.TextGrid(0, 2, 'phone word', '').save_as_text_file(str(output))
+            return True, 'OK'
+        with patch('webapp.app.run_segment_align', align):
+            result = self.client.post('/transcribe/align-all', data=self.form())
+        job = result.location.split('/')[-1]
+        data = json.loads((self.root/'data/jobs'/job/'review.json').read_text())
+        self.assertEqual([(r['wav'], r['ok']) for r in data['results']], [('first.wav', False), ('second.wav', True)])
+        self.assertIn('HVite failed', data['results'][0]['log'])
+        self.assertEqual(self.client.get(result.location).status_code, 200)
+        form = self.form(); form.pop('csrf_token')
+        self.assertEqual(self.client.post('/transcribe/align-all', data=form).status_code, 400)
+
     def test_alignment_uses_current_editor_and_current_wav_and_keeps_sources(self):
         text = 'the new transcript\nwith unsaved edits'
         def align(root, wav, transcript, output, timeout):

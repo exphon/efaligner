@@ -373,7 +373,7 @@
       }
     </style>
     <script src="{{ url_for('static', filename='vendor/wavesurfer/wavesurfer.min.js') }}"></script>
-    <script defer src="{{ url_for('static', filename='js/transcribe-actions.js', v='1') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/transcribe-actions.js', v='2') }}"></script>
   </head>
   <body>
     <div class="page-shell">
@@ -454,8 +454,9 @@
                   <input type="hidden" name="page" value="{{ page }}" />
                   <button class="btn btn-primary" type="submit" formaction="{{ url_for('align_transcription') }}" data-run-alignment>Run alignment</button>
                   <button class="btn btn-secondary" type="submit">Save manual transcript</button>
+                  <button class="btn btn-primary" type="submit" formaction="{{ url_for('align_all_transcriptions') }}" data-align-all{% if unsaved_others %} disabled{% endif %}>Forced Align (all {{ total_pages }} files)</button>
                 </div>
-                <p class="hint-text" data-alignment-status role="status">Run alignment saves the current editor text and aligns this WAV, then opens the waveform / TextGrid review.</p>
+                <p class="hint-text" data-alignment-status role="status">Run alignment saves the current editor text and aligns this WAV, then opens the waveform / TextGrid review. {% if unsaved_others %}Forced Align becomes available once every other file's manual transcript is saved. Not saved yet: {{ unsaved_others|join(', ') }}{% else %}Forced Align saves the current editor text, then aligns all {{ total_pages }} files at once and opens the review page.{% endif %}</p>
               </form>
             </article>
           </div>
