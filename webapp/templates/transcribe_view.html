@@ -331,6 +331,13 @@
         margin-top: 1.5rem;
         gap: 1rem;
       }
+      .zip-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 1rem;
+      }
       .zip-btn {
         background: linear-gradient(135deg, #22c55e, #16a34a);
         color: white;
@@ -370,10 +377,13 @@
       @media (max-width: 600px) {
         .manual-actions { flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; }
         .manual-actions .btn { flex: 1; min-width: 0; min-height: 3.2rem; padding: 0.7rem 0.5rem; font-size: 0.82rem; line-height: 1.35; }
+        .zip-download { flex-direction: column; align-items: stretch; }
+        .zip-actions { flex-wrap: nowrap; gap: 0.5rem; }
+        .zip-actions .btn { flex: 1; min-width: 0; min-height: 3.2rem; padding: 0.7rem 0.5rem; font-size: 0.82rem; line-height: 1.35; }
       }
     </style>
     <script src="{{ url_for('static', filename='vendor/wavesurfer/wavesurfer.min.js') }}"></script>
-    <script defer src="{{ url_for('static', filename='js/transcribe-actions.js', v='2') }}"></script>
+    <script defer src="{{ url_for('static', filename='js/transcribe-actions.js', v='3') }}"></script>
   </head>
   <body>
     <div class="page-shell">
@@ -445,26 +455,28 @@
             </article>
             <article class="transcript-card">
               <h3>Manual transcript (saved as {{ entry.txt | e }})</h3>
-              <form class="manual-form" method="post" action="{{ url_for('save_transcription') }}">
+              <form class="manual-form" id="manualForm" method="post" action="{{ url_for('save_transcription') }}">
                 <input type="hidden" name="csrf_token" value="{{ transcript_csrf() }}" />
                 <textarea class="manual-textarea" name="manual_text" required>{{ manual_text | e }}</textarea>
                 <div class="manual-actions">
                   <input type="hidden" name="job_id" value="{{ job_id }}" />
                   <input type="hidden" name="wav_name" value="{{ entry.wav | e }}" />
                   <input type="hidden" name="page" value="{{ page }}" />
-                  <button class="btn btn-primary" type="submit" formaction="{{ url_for('align_transcription') }}" data-run-alignment>Run alignment</button>
                   <button class="btn btn-secondary" type="submit">Save manual transcript</button>
-                  <button class="btn btn-primary" type="submit" formaction="{{ url_for('align_all_transcriptions') }}" data-align-all{% if unsaved_others %} disabled{% endif %}>Forced Align (all {{ total_pages }} files)</button>
                 </div>
-                <p class="hint-text" data-alignment-status role="status">Run alignment saves the current editor text and aligns this WAV, then opens the waveform / TextGrid review. {% if unsaved_others %}Forced Align becomes available once every other file's manual transcript is saved. Not saved yet: {{ unsaved_others|join(', ') }}{% else %}Forced Align saves the current editor text, then aligns all {{ total_pages }} files at once and opens the review page.{% endif %}</p>
+                <p class="hint-text">Save each file's manual transcript, then use Forced Align below to align every file at once.</p>
               </form>
             </article>
           </div>
 
           <div class="zip-download">
-            <div class="hint-text">Download everything once you finish editing.</div>
-            <a class="btn zip-btn" href="{{ url_for('download_transcription_zip', job_id=job_id) }}">Download WAV + TXT ZIP</a>
+            <div class="hint-text">Align all files or download everything once you finish editing.</div>
+            <div class="zip-actions">
+              <button class="btn btn-primary" type="submit" form="manualForm" formaction="{{ url_for('align_all_transcriptions') }}" data-align-all{% if unsaved_others %} disabled{% endif %}>Forced Align (all {{ total_pages }} files)</button>
+              <a class="btn zip-btn" href="{{ url_for('download_transcription_zip', job_id=job_id) }}">Download WAV + TXT ZIP</a>
+            </div>
           </div>
+          <p class="hint-text" data-alignment-status role="status">{% if unsaved_others %}Forced Align becomes available once every other file's manual transcript is saved. Not saved yet: {{ unsaved_others|join(', ') }}{% else %}Forced Align saves the current editor text, then aligns all {{ total_pages }} files at once and opens the waveform / TextGrid review.{% endif %}</p>
         </section>
         {% else %}
         <p class="hint-text">Transcription data is unavailable. Start a new job and try again.</p>

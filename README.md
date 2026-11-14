@@ -23,7 +23,7 @@
 ### 웹에서 사용하는 순서
 
 1. **전사가 있는 경우:** 메인 화면에서 같은 이름의 WAV + TXT/LAB를 업로드합니다.
-2. **전사가 없는 경우:** `/transcribe`에서 WAV를 전사하고 편집한 뒤 **Run alignment**를 누릅니다. 먼저 저장 버튼을 누를 필요는 없습니다.
+2. **전사가 없는 경우:** `/transcribe`에서 WAV를 전사하고 파일별로 편집·저장한 뒤, 하단의 **Forced Align (all N files)**로 모든 파일을 한 번에 정렬합니다. 현재 편집창의 전사는 정렬 요청 시 함께 저장됩니다.
 3. **정렬 결과 검토:** 파일별 파형과 모든 TextGrid tier를 확인합니다. 기존 WAV + TextGrid는 `/review`에서 여러 쌍을 업로드할 수 있습니다.
 4. **일부만 수정:** 오류 구간을 선택하고 그 구간의 전사를 수정한 뒤 **Realign selection**을 실행합니다.
 5. **내려받기:** TextGrid를 개별 다운로드하거나, WAV·TXT/LAB·TextGrid가 같은 폴더에 들어가는 ZIP을 받습니다.
@@ -245,7 +245,7 @@ sudo systemctl reload efaligner
 
 로컬 실행은 저장소 루트에서 `bash start_webapp.sh`를 사용합니다.
 일반 WAV/TXT 정렬 경로가 `tmp/`와 `dict.local`을 공유하므로 Gunicorn은 sync worker 1개를 사용합니다.
-Whisper 화면의 Run alignment와 부분 재정렬은 전용 임시 폴더·사전 복사본을 사용합니다.
+Whisper 화면의 Forced Align과 부분 재정렬은 전용 임시 폴더·사전 복사본을 사용합니다.
 실행 중인 서비스와 CLI 정렬 작업을 동시에 실행하지 마세요.
 업로드 한도는 `.env`의 `MAX_CONTENT_LENGTH_MB`와 `deploy/nginx.conf`의
 `client_max_body_size`를 함께 조정합니다. 현재 둘 다 64MB입니다.
@@ -268,12 +268,15 @@ FFmpeg는 `/home/tyoon/miniconda3/envs/espnet/bin/ffmpeg`, HTK는
 
 ### Whisper 전사에서 바로 강제정렬
 
-Whisper 결과의 **Manual transcript**를 수정한 뒤 **Save manual transcript** 왼쪽의
-**Run alignment**를 누르면 현재 파일의 WAV와 편집창의 최신 전사를 사용해 정렬합니다.
-미리 Save를 누를 필요가 없으며, 정렬 요청 시 수정 전사도 함께 저장합니다.
+Whisper 결과의 **Manual transcript**를 파일별로 수정하고 **Save manual transcript**로 저장합니다.
+모든 파일이 저장되면 페이지 하단 **Download WAV + TXT ZIP** 왼쪽의 **Forced Align (all N files)**가
+활성화되며, 누르면 현재 편집창의 전사를 저장한 뒤 작업의 모든 파일을 한 번에 정렬합니다.
 
-- 현재 페이지의 파일 한 개만 정렬하고 다른 파일의 전사와 Whisper 자동 전사는 유지합니다.
-- 결과는 파형·TextGrid 검토 화면에서 확인하고, **Back to manual transcript**로 원래 전사 페이지에 돌아갈 수 있습니다.
+- 파일 하나만 정렬하는 **Run alignment** 버튼은 제거했습니다. 여러 파일을 전사한 경우 파일마다
+  별도의 검토 작업과 ZIP이 만들어져 결과가 흩어졌기 때문입니다. 일부 구간만 다시 정렬하려면
+  검토 화면의 **Realign selection**을 사용합니다.
+- 결과는 하나의 파형·TextGrid 검토 화면에 파일별 카드로 표시되며, **Back to manual transcript**로
+  원래 전사 페이지에 돌아갈 수 있습니다. Whisper 자동 전사 원문은 그대로 유지됩니다.
 - **Save manual transcript**는 전사 저장만 수행합니다.
 - 정렬이 실패해도 수정 전사를 유지하므로 내용을 확인하고 다시 실행할 수 있습니다.
 - 결과 ZIP에는 해당 WAV, 사용한 수정 전사 TXT, TextGrid가 같은 폴더에 포함됩니다.
@@ -429,7 +432,7 @@ NEWWORD N Y UW W ER D
 
 P2FA 기본 사전(`model/dict`)에 없는 단어는 `SKIPPING WORD` 로그로 표시되며 `g2p-en`이 발음 생성을 시도합니다.
 일반 CLI/전체 업로드 경로에서 새 발음을 추가한 뒤 재실행 안내가 나오면 다시 정렬합니다.
-Run alignment와 부분 재정렬은 작업용 사전 복사본으로 한 번 재시도하고, 여전히 누락되는 단어가 있으면 결과를 저장하지 않습니다.
+Forced Align과 부분 재정렬은 작업용 사전 복사본으로 한 번 재시도하고, 여전히 누락되는 단어가 있으면 결과를 저장하지 않습니다.
 필요한 경우 사용자 사전 `dict.local`을 프로젝트 루트(`efaligner/`)에 생성하면, 실행 시 자동으로 기본 사전과 병합하여 사용합니다.
 
 1) 위치와 파일명

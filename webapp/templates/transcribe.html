@@ -349,6 +349,22 @@
         font-size: 0.85rem;
         font-weight: 600;
       }
+      .option-line {
+        display: flex;
+        gap: 0.6rem;
+        align-items: flex-start;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .option-line input { margin-top: 0.3rem; flex: none; }
+      .option-line small {
+        display: block;
+        margin-top: 0.15rem;
+        color: #64748b;
+        font-weight: 400;
+        font-size: 0.85rem;
+        line-height: 1.5;
+      }
       .hint-text {
         color: #64748b;
         font-size: 0.9rem;
@@ -440,6 +456,7 @@
           <p>Upload up to {{ max_files }} WAV files at a time. Whisper ({{ model_name }}) performs English transcription and each file can be reviewed and edited afterward.</p>
           <form class="upload-form" method="post" enctype="multipart/form-data">
             <input type="file" name="files" accept=".wav" multiple required />
+            <label class="option-line"><input type="checkbox" name="auto_align" value="1" /><span>Run Forced Align as soon as transcription finishes<small>Skips the manual correction step: the Whisper transcripts are aligned as they are and the waveform / TextGrid review opens. Transcripts can still be corrected there by clicking an utterance interval.</small></span></label>
             <div class="hint-text">Tip: 16 kHz mono WAV files provide the best results. After uploading, use the navigation controls to move between transcripts.</div>
             <button class="btn btn-primary" type="submit">Run Whisper transcription</button>
           </form>
@@ -503,10 +520,9 @@
                   <input type="hidden" name="job_id" value="{{ job_id }}" />
                   <input type="hidden" name="wav_name" value="{{ entry.wav | e }}" />
                   <input type="hidden" name="page" value="{{ page }}" />
-                  <button class="btn btn-primary" type="submit" formaction="{{ url_for('align_transcription') }}" data-run-alignment>Run alignment</button>
                   <button class="btn btn-secondary" type="submit">Save manual transcript</button>
                 </div>
-                <p class="hint-text" data-alignment-status role="status">Run alignment saves the current editor text and aligns this WAV, then opens the waveform / TextGrid review.</p>
+                <p class="hint-text">Save each file's manual transcript, then use Forced Align on the transcript page to align every file at once.</p>
               </form>
             </article>
           </div>

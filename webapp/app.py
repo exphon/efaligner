@@ -558,6 +558,7 @@ English Forced Aligner Team
                 return redirect(url_for("transcribe"))
 
             incoming = [f for f in request.files.getlist("files") if f and f.filename]
+            auto_align = request.form.get("auto_align") == "1"
             if not incoming:
                 flash("Select at least one WAV file.", "error")
                 return redirect(url_for("transcribe"))
@@ -660,6 +661,19 @@ English Forced Aligner Team
                 for message in errors:
                     flash(message, "warning")
 
+            if auto_align:
+                # The Whisper text is accepted as each file's transcript and everything is aligned right away.
+                for entry in entries:
+                    entry["manual_saved"] = True
+                write_transcribe_manifest(job_dir, manifest)
+                try:
+                    alignment_id = align_transcription_entries(job_id, job_dir, entries, 1)
+                except Exception:
+                    app.logger.exception("Could not align the transcription job")
+                    flash('Transcription finished, but the automatic alignment failed. Check the transcripts, then press Forced Align.', "error")
+                else:
+                    return redirect(url_for("review.job", job_id=alignment_id))
+
             flash(f"Transcribed {len(entries)} file(s).", "success")
             return redirect(url_for("transcribe_view", job_id=job_id, page=1))
 
@@ -749,7 +763,8 @@ English Forced Aligner Team
         return bool(entry.get("manual_saved") and txt_name and Path(txt_name).name == txt_name
                     and (job_dir / txt_name).is_file())
 
-    def update_transcription(run_alignment=False):
+    def update_transcription():
+        """Save the manual transcript of the file on screen."""
         try:
             validate_csrf(request.form.get("csrf_token"))
         except ValidationError:
@@ -769,14 +784,6 @@ English Forced Aligner Team
         txt_name = target.get("txt", "")
         if not txt_name or Path(txt_name).name != txt_name or Path(wav_name).name != wav_name:
             abort(404)
-        if run_alignment and not manual_text.strip():
-            flash("Enter a transcript before running alignment.", "error")
-            return redirect(return_url)
-        source_wav = job_dir / wav_name
-        if run_alignment and (not source_wav.is_file() or not is_valid_wav_header(source_wav)):
-            flash("The WAV file is missing or invalid. Your existing transcript is unchanged.", "error")
-            return redirect(return_url)
-
         # Use the submitted editor value, including changes not previously saved.
         try:
             atomic_write(job_dir / txt_name, manual_text.encode("utf-8"))
@@ -787,42 +794,52 @@ English Forced Aligner Team
             app.logger.exception("Could not save manual transcript")
             flash("Could not save the transcript. Please try again.", "error")
             return redirect(return_url)
-        if not run_alignment:
-            flash("Manual transcript saved.", "success")
-            return redirect(return_url)
-
-        alignment_id = uuid.uuid4().hex[:12]
-        alignment_dir = jobs_root / alignment_id
-        try:
-            alignment_dir.mkdir(parents=True)
-            wav_path, txt_path = alignment_dir / wav_name, alignment_dir / txt_name
-            shutil.copyfile(source_wav, wav_path)
-            txt_path.write_text(manual_text, encoding="utf-8")
-            output = alignment_dir / (Path(wav_name).stem + ".TextGrid")
-            ok, log = run_segment_align(EFALIGNER_ROOT, wav_path, txt_path, output, timeout=180)
-            if not ok:
-                raise ValueError("Alignment failed")
-            grid_for_review(output)
-            save_review(alignment_dir, [{"wav": wav_name, "txt": txt_name, "out": output.name,
-                        "ok": True, "log": log, "preview": safe_text_preview(manual_text)}],
-                        current_user.get_id(), source="transcription",
-                        transcription={"job_id": job_id, "page": page})
-        except Exception:
-            app.logger.exception("Could not align manual transcript")
-            shutil.rmtree(alignment_dir, ignore_errors=True)
-            flash("Alignment failed. Your edited transcript was saved. Check the transcript and try again.", "error")
-            return redirect(return_url)
-        return redirect(url_for("review.job", job_id=alignment_id))
+        flash("Manual transcript saved.", "success")
+        return redirect(return_url)
 
     @app.route("/transcribe/save", methods=["POST"])
     @login_required
     def save_transcription():
         return update_transcription()
 
-    @app.route("/transcribe/align", methods=["POST"])
-    @login_required
-    def align_transcription():
-        return update_transcription(run_alignment=True)
+    def align_transcription_entries(job_id, job_dir, entries, page):
+        """Align every saved transcript of a transcription job into a new review job and return its id."""
+        alignment_id = uuid.uuid4().hex[:12]
+        alignment_dir = jobs_root / alignment_id
+        try:
+            alignment_dir.mkdir(parents=True)
+            results = []
+            for entry in entries:
+                wav_name, txt_name = entry["wav"], entry["txt"]
+                output = alignment_dir / (Path(wav_name).stem + ".TextGrid")
+                text = (job_dir / txt_name).read_text(encoding="utf-8", errors="replace")
+                result = {"wav": wav_name, "txt": txt_name, "out": output.name, "ok": False, "log": "",
+                          "preview": safe_text_preview(text)}
+                results.append(result)
+                source_wav = job_dir / wav_name
+                if Path(wav_name).name != wav_name or not source_wav.is_file() or not is_valid_wav_header(source_wav):
+                    result["log"] = 'The WAV file is missing or invalid.'
+                    continue
+                wav_path, txt_path = alignment_dir / wav_name, alignment_dir / txt_name
+                shutil.copyfile(source_wav, wav_path)
+                txt_path.write_text(text, encoding="utf-8")
+                ok, log = run_segment_align(EFALIGNER_ROOT, wav_path, txt_path, output, timeout=180)
+                if ok:
+                    try:
+                        grid_for_review(output)
+                    except Exception as exc:
+                        ok, log = False, 'The TextGrid could not be read: {exc}'.format(exc=exc)
+                result.update(ok=bool(ok), log=log)
+            save_review(alignment_dir, results, current_user.get_id(), source="transcription",
+                        transcription={"job_id": job_id, "page": page})
+            try:
+                make_zip(alignment_dir, alignment_dir / f"{alignment_id}.zip")
+            except Exception:
+                app.logger.exception("Could not build the ZIP for the aligned transcripts")
+        except Exception:
+            shutil.rmtree(alignment_dir, ignore_errors=True)
+            raise
+        return alignment_id
 
     @app.route("/transcribe/align-all", methods=["POST"])
     @login_required
@@ -863,41 +880,10 @@ English Forced Aligner Team
             flash('Some manual transcripts are not saved yet: {names}. Save every file, then run Forced Align again.'.format(names=", ".join(pending)), "error")
             return redirect(return_url)
 
-        alignment_id = uuid.uuid4().hex[:12]
-        alignment_dir = jobs_root / alignment_id
         try:
-            alignment_dir.mkdir(parents=True)
-            results = []
-            for entry in entries:
-                wav_name, txt_name = entry["wav"], entry["txt"]
-                output = alignment_dir / (Path(wav_name).stem + ".TextGrid")
-                text = (job_dir / txt_name).read_text(encoding="utf-8", errors="replace")
-                result = {"wav": wav_name, "txt": txt_name, "out": output.name, "ok": False, "log": "",
-                          "preview": safe_text_preview(text)}
-                results.append(result)
-                source_wav = job_dir / wav_name
-                if Path(wav_name).name != wav_name or not source_wav.is_file() or not is_valid_wav_header(source_wav):
-                    result["log"] = 'The WAV file is missing or invalid.'
-                    continue
-                wav_path, txt_path = alignment_dir / wav_name, alignment_dir / txt_name
-                shutil.copyfile(source_wav, wav_path)
-                txt_path.write_text(text, encoding="utf-8")
-                ok, log = run_segment_align(EFALIGNER_ROOT, wav_path, txt_path, output, timeout=180)
-                if ok:
-                    try:
-                        grid_for_review(output)
-                    except Exception as exc:
-                        ok, log = False, 'The TextGrid could not be read: {exc}'.format(exc=exc)
-                result.update(ok=bool(ok), log=log)
-            save_review(alignment_dir, results, current_user.get_id(), source="transcription",
-                        transcription={"job_id": job_id, "page": page})
-            try:
-                make_zip(alignment_dir, alignment_dir / f"{alignment_id}.zip")
-            except Exception:
-                app.logger.exception("Could not build the ZIP for the aligned transcripts")
+            alignment_id = align_transcription_entries(job_id, job_dir, entries, page)
         except Exception:
             app.logger.exception("Could not align the transcription job")
-            shutil.rmtree(alignment_dir, ignore_errors=True)
             flash('Aligning all files failed. Your edited transcripts are saved. Please try again shortly.', "error")
             return redirect(return_url)
         return redirect(url_for("review.job", job_id=alignment_id))
