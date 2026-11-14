@@ -81,7 +81,23 @@ button:disabled, input:disabled, select:disabled { opacity: .45; cursor: not-all
 .review-wave ::part(region-handle) { width: 6px; background: #245edb70; }
 [hidden] { display: none !important; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; max-height: 220px; overflow-y: auto; }
+.review-card { position: relative; }
+.review-panel > summary { list-style: none; cursor: pointer; padding-right: 180px; border-radius: 10px; }
+.review-panel > summary::-webkit-details-marker { display: none; }
+.review-panel > summary:hover { background: #f7f9fd; }
+.review-toggle { flex: none; display: grid; place-items: center; width: 28px; height: 28px; color: var(--muted); transition: transform .15s; }
+.review-toggle::before { content: '▶'; font-size: 11px; }
+.review-panel[open] .review-toggle { transform: rotate(90deg); }
+.review-toggle-hint { margin-left: auto; align-self: center; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.review-toggle-hint::after { content: attr(data-closed); }
+.review-panel[open] .review-toggle-hint::after { content: attr(data-open); }
+.review-panel:not([open]) .review-filename { margin-bottom: 0; }
+.review-download { position: absolute; top: 24px; right: 24px; }
+.review-summary-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 @media(max-width: 700px) {
+  .review-card { display: flex; flex-direction: column; }
+  .review-panel > summary { padding-right: 0; }
+  .review-download { position: static; order: -1; align-self: flex-end; margin-bottom: 8px; }
   .review-page { padding: 18px 12px 32px; }
   .review-card { padding: 14px 10px; }
   .review-tracks { grid-template-columns: 72px minmax(0, 1fr); }

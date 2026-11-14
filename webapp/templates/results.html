@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ review_csrf }}">
   <title>Waveform &amp; TextGrid review — English Forced Aligner</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/review.css', v='2') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/review.css', v='3') }}">
   <script defer src="{{ url_for('static', filename='vendor/wavesurfer/wavesurfer.min.js') }}"></script>
   <script defer src="{{ url_for('static', filename='vendor/wavesurfer/regions.min.js') }}"></script>
-  <script defer src="{{ url_for('static', filename='js/review.js', v='3') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/review.js', v='4') }}"></script>
 </head>
 <body>
 <main class="review-page">
@@ -21,9 +21,9 @@
   </header>
   <div class="review-summary">
     <span>Job {{ job_id }} · Save this page address to return to your review.</span>
-    {% if zip_available %}<a class="review-button primary" href="{{ url_for('download_zip', job_id=job_id) }}">Download all as ZIP</a>{% endif %}
+    <span class="review-summary-actions">{% if results|length > 1 %}<button type="button" class="review-button" data-collapse-all>Collapse all</button>{% endif %} {% if zip_available %}<a class="review-button primary" href="{{ url_for('download_zip', job_id=job_id) }}">Download all as ZIP</a>{% endif %}</span>
   </div>
-  <p class="review-help">Click an interval to hear it. Each file has its own playback, speed and zoom controls. Playing another file pauses the previous one. WAV and TextGrid files remain available after ZIP downloads.</p>
+  <p class="review-help">Click an interval to hear it. Each file has its own playback, speed and zoom controls. Playing another file pauses the previous one. WAV and TextGrid files remain available after ZIP downloads. With many files only the first five start expanded. Click a file heading to expand or collapse its waveform and TextGrid; collapsed files free their browser memory.</p>
   <noscript><p class="review-error">Enable JavaScript for waveform review. TextGrid downloads are still available.</p></noscript>
   <div class="review-list">
   {% for r in results %}
@@ -33,10 +33,13 @@
       data-grid-url="{{ url_for('review.data', job_id=job_id, index=loop.index0) }}"
       data-realign-url="{{ url_for('review.realign', job_id=job_id, index=loop.index0) }}"
       data-undo-url="{{ url_for('review.undo', job_id=job_id, index=loop.index0) }}">
-      <div class="review-file-heading">
-        <div><h2><span class="file-number">{{ loop.index }}</span> {{ r.wav }}</h2><p class="review-filename">{{ r.out }}</p></div>
-        {% if r.ok %}<a class="review-button" href="{{ url_for('download', job_id=job_id, filename=r.out) }}">Download TextGrid</a>{% endif %}
-      </div>
+      <details class="review-panel" data-panel{% if loop.index <= 5 %} open{% endif %}>
+        <summary class="review-file-heading">
+          <span class="review-toggle" aria-hidden="true"></span>
+          <div><h2><span class="file-number">{{ loop.index }}</span> {{ r.wav }}</h2><p class="review-filename">{{ r.out }}</p></div>
+          <span class="review-toggle-hint" data-open="Collapse" data-closed="Show waveform & TextGrid"></span>
+        </summary>
+        <div class="review-card-body" data-body>
       {% if r.ok %}
       <div class="review-controls">
         <button type="button" class="review-button primary" data-play disabled>Play</button>
@@ -83,6 +86,9 @@
       <p class="review-error" role="status">This file could not be aligned or its TextGrid could not be read. Other files remain available for review.</p>
       {% endif %}
       {% if r.log %}<details><summary>{{ 'Alignment log' if r.ok else 'Error details' }}</summary><pre>{{ r.log }}</pre></details>{% endif %}
+        </div>
+      </details>
+      {% if r.ok %}<a class="review-button review-download" href="{{ url_for('download', job_id=job_id, filename=r.out) }}">Download TextGrid</a>{% endif %}
     </section>
   {% endfor %}
   </div>

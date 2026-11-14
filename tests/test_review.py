@@ -65,6 +65,17 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(long["tiers"][2]["kind"], "point")
         self.assertEqual(long["tiers"][2]["intervals"][0]["start"], .5)
 
+    def test_only_the_first_five_files_start_expanded(self):
+        response = self.upload(names=tuple(f"file{n}" for n in range(7)))
+        page = self.client.get(response.headers["Location"]).text
+        self.assertEqual(page.count("data-review-card"), 7)
+        self.assertEqual(page.count("data-panel open>"), 5)
+        self.assertEqual(page.count("data-panel>"), 2)
+        self.assertEqual(page.count("review-download"), 7)
+        self.assertIn("data-collapse-all", page)
+        single = self.client.get(self.upload(names=("solo",)).headers["Location"]).text
+        self.assertNotIn("data-collapse-all", single)
+
     def test_all_pairs_and_zip_preserve_review(self):
         response = self.upload()
         self.assertEqual(response.status_code, 302)

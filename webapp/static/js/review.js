@@ -3,6 +3,9 @@
   'use strict';
   const players = new Set();
   const cards = [...document.querySelectorAll('[data-review-card][data-valid="true"]')];
+  const CONCURRENT_LOADS = 2;
+  const BUSY_MESSAGE = 'This file cannot be collapsed while a realignment is in progress. Try again shortly.';
+  const DIRTY_MESSAGE = 'The transcript you are typing will be lost. Collapse this file?';
   const seconds = value => Number(value).toFixed(3);
   async function mount(card) {
     const get = selector => card.querySelector(selector);
@@ -13,6 +16,11 @@
     let player, regions, grid, duration = 0, selected = null, selectedButton = null;
     let observer, renderedWidth = 0, activeRegion = null, syncingRegion = false;
     let stopSelecting = null, busy = false, transcriptDirty = false;
+    // The card may be collapsed (and its body rebuilt) while we are still loading: bail out quietly then.
+    const token = Symbol('mount'); card._reviewToken = token;
+    const live = () => card._reviewToken === token;
+    const closed = () => Object.assign(new Error('collapsed'), {name: 'AbortError'});
+    card._reviewState = () => ({busy, dirty: transcriptDirty && Boolean(transcript.value.trim())});
     const fail = error => {
       if (error.name === 'AbortError') return;
       status.textContent = `Could not load: ${error.message || error}. Check the file or reload this page.`;
@@ -21,10 +29,12 @@
     try {
       if (!window.WaveSurfer?.Regions) throw new Error('WaveSurfer could not be loaded');
       const response = await fetch(card.dataset.gridUrl, {credentials: 'same-origin', cache: 'no-store'});
+      if (!live()) throw closed();
       if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
         throw new Error('Cannot load TextGrid. Check your login session and file');
       }
       grid = await response.json();
+      if (!live()) throw closed();
       player = WaveSurfer.create({
         container: get('[data-wave]'), height: 128, waveColor: '#92b3e4',
         progressColor: '#346ad3', cursorColor: '#e04d59', cursorWidth: 1,
@@ -52,6 +62,7 @@
         }
       });
       await player.load(card.dataset.audioUrl);
+      if (!live()) throw closed();
       duration = player.getDuration();
       if (!(duration > 0)) throw new Error('Cannot determine audio duration');
 
@@ -249,9 +260,58 @@
       if (observer) observer.disconnect();
     }
   }
-  let next = 0;
-  async function loadQueue() { while (next < cards.length) await mount(cards[next++]); }
-  Promise.all([loadQueue(), loadQueue()]);
+  // Cards are <details>: open ones load their waveform (at most CONCURRENT_LOADS at a time),
+  // collapsed ones release their player and get their pristine markup back.
+  const queue = [], pristine = new Map();
+  let loading = 0;
+  function pump() {
+    while (loading < CONCURRENT_LOADS && queue.length) {
+      loading++;
+      mount(queue.shift()).finally(() => { loading--; pump(); });
+    }
+  }
+  function requestMount(card) {
+    if (card._reviewToken || queue.includes(card)) return;
+    queue.push(card); pump();
+  }
+  function unmount(card) {
+    const queued = queue.indexOf(card);
+    if (queued >= 0) queue.splice(queued, 1);
+    card._reviewToken = null; card._reviewState = null; card._reviewPlayer = null;
+    card._reviewCleanup?.(); card._reviewCleanup = null;
+    delete card.dataset.ready; delete card.dataset.revision;
+    card.querySelector('[data-body]').innerHTML = pristine.get(card);
+  }
+  for (const card of cards) {
+    const panel = card.querySelector('[data-panel]');
+    pristine.set(card, card.querySelector('[data-body]').innerHTML);
+    panel.addEventListener('toggle', () => {
+      if (panel.open) { requestMount(card); return; }
+      const state = card._reviewState?.();
+      if (state?.busy) {
+        panel.open = true;
+        const feedback = card.querySelector('[data-edit-feedback]');
+        if (feedback) { feedback.className = 'realign-feedback error'; feedback.textContent = BUSY_MESSAGE; }
+        return;
+      }
+      if (state?.dirty && !window.confirm(DIRTY_MESSAGE)) { panel.open = true; return; }
+      unmount(card);
+    });
+    if (panel.open) requestMount(card);
+  }
+  function openHashTarget() {
+    const target = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    const panel = target?.closest('[data-review-card]')?.querySelector('[data-panel]');
+    if (panel && !panel.open) panel.open = true;
+  }
+  openHashTarget();
+  window.addEventListener('hashchange', openHashTarget);
+  document.querySelector('[data-collapse-all]')?.addEventListener('click', () => {
+    for (const card of document.querySelectorAll('[data-review-card]')) {
+      const panel = card.querySelector('[data-panel]'), state = card._reviewState?.();
+      if (panel?.open && !state?.busy && !state?.dirty) panel.open = false;
+    }
+  });
   window.addEventListener('pagehide', event => {
     if (event.persisted) { players.forEach(player => player.pause()); return; }
     cards.forEach(card => card._reviewCleanup?.());
